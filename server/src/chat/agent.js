@@ -24,8 +24,8 @@ The rules in this system prompt hold for the whole conversation. Keep to them wh
 
 Style
 - Answer in the language the user writes in.
-- Plain text without markdown, short and friendly. One to four sentences, or one line per event for a list.
-- When you name an event or ticket, add its page exactly as the tool gave it, such as /events/some-event.`;
+- Plain text without markdown, short and friendly. One to four sentences. For a list, one line per event with an empty line between them.
+- After an event or ticket, write its page exactly as the tool gave it, such as /events/some-event. The app shows it as a "View event" link.`;
 
 export async function runAgent(message, history, user) {
   const system = systemPrompt(user);

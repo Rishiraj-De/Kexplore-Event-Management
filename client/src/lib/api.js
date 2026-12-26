@@ -72,4 +72,7 @@ export const endpoints = {
 
   myRatings: () => api('/users/me/ratings'),
   rateEvent: (eventId, value) => api(`/events/${eventId}/rating`, { method: 'PUT', body: { value } }),
+
+  sendChat: (body) => api('/chat', { method: 'POST', body }),
+  chatThread: (threadId) => api(`/chat/${threadId}`),
 };

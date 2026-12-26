@@ -167,3 +167,10 @@ export function pushRecent(event) {
   const rest = recentStore.getAll().filter((e) => e.slug !== snap.slug);
   recentStore.replaceAll([snap, ...rest].slice(0, 6));
 }
+
+// ── Chat ─────────────────────────────────────────────────────────────────────
+/** Which conversation with the chatbot is open, per account. The messages themselves are on the server. */
+export const chatThread = {
+  get: (userId) => safeRead(`kexplore:chat-thread:${userId}`, null),
+  set: (userId, threadId) => safeWrite(`kexplore:chat-thread:${userId}`, threadId),
+};

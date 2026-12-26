@@ -196,7 +196,7 @@ export async function runAction(action, user) {
     if (action.type === 'book') {
       const registration = await bookTicket(action.booking, user);
       const { ticketCode, event } = registration;
-      return { reply: `Booked! See you at ${event.title}. Your ticket code is ${ticketCode} and your QR ticket is at /tickets/${ticketCode}`, registration };
+      return { reply: `Booked! See you at ${event.title}. Your ticket code is ${ticketCode}.\n/tickets/${ticketCode}`, registration };
     }
     const registration = await cancelTicket(action.ticketCode, { user });
     return { reply: `Your booking for ${registration.event.title} is cancelled and the seats are released.`, registration };

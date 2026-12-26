@@ -1,12 +1,15 @@
 import { ReactLenis, useLenis } from 'lenis/react';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { prefersReducedMotion } from '@/lib/utils';
 import { SignInDialog } from '../auth/SignIn';
 import { CommandPalette } from './CommandPalette';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
+
+// Loaded after the page, so it never slows it down. If it can't load, the site works without it.
+const ChatWidget = lazy(() => import('../chat/ChatWidget').catch(() => ({ default: () => null })));
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
@@ -58,6 +61,9 @@ export function RootLayout() {
       <Footer />
       <CommandPalette />
       <SignInDialog />
+      <Suspense>
+        <ChatWidget />
+      </Suspense>
     </ReactLenis>
   );
 }
