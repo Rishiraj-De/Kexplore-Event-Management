@@ -95,7 +95,7 @@ docker run -d -p 6379:6379 redis:8
 Good to know:
 
 - Without a payment method, Voyage allows only [3 requests per minute](https://www.mongodb.com/docs/voyageai/management/rate-limits/). `npm run ingest` then waits by itself, and the chat uses keyword search when the limit is reached.
-- Claude receives the conversation, the user's name and what the tools return (events, and this user's tickets). Voyage receives the text of help questions.
+- Claude receives the conversation, the user's name and what the tools return (events, and this user's tickets). After a booking, the conversation includes the user's email address and phone number. Voyage receives the documents and the text of help questions.
 - Claude Opus 5.6 requires that requests are kept for 30 days. If your Claude account has zero data retention, use `claude-opus-5-5`.
 
 ## Add your own documents
@@ -152,11 +152,11 @@ RAG is for text that rarely changes, such as rules. Tools are for live data and 
 **How is a wrong booking prevented?**
 The model cannot book. `book_ticket` only prepares the booking, our code shows the details, and only a "yes" from the user runs it. The booking itself goes through the same function as the website (`services/registrations.js`), with the same checks and the same MongoDB transaction, so the bot cannot oversell an event.
 
-**Can a user reach someone else's tickets?**
-No. The tools take the user from the login session, and the model has no way to name another user. A ticket code that belongs to someone else gets the same reply as a code that does not exist.
+**Can the bot be talked into showing someone else's tickets?**
+No. The tools take the user from the login session, so the model cannot name another user and only gets what this user sees under *My Tickets*. A ticket code that belongs to someone else gets the same reply as a code that does not exist.
 
 **What about prompt injection?**
-Pattern checks stop the well-known tricks, and the router refuses what has nothing to do with Eventon. Both can be fooled. What makes a trick harmless is that the tools can only do what this user may do anyway, and only after a "yes".
+Pattern checks stop the well-known tricks, and the router refuses what has nothing to do with Eventon. Both can be fooled. What makes a trick harmless is that the tools can only do what this user may do anyway, and nothing is booked or cancelled without a "yes".
 
 **How does the memory work?**
 Each conversation is a thread with its own id that belongs to one user. Every question is saved as one row with its answer and the tool calls in between, and the last 10 rows are sent to the model with the next message. A tool call and its result stay in the same row, because the API refuses one without the other.
