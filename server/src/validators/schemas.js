@@ -93,3 +93,10 @@ export const signInSchema = z.object({
 export const ratingSchema = z.object({
   value: z.coerce.number().int().min(0).max(5), // 0 clears your rating
 });
+
+export const chatSchema = z.object({
+  message: z.string().trim().min(1, 'Type a message first').max(1000, 'Keep your message under 1000 characters'),
+  threadId: z.uuid().optional(), // left out for the first message
+});
+
+export const chatThreadSchema = z.object({ threadId: z.uuid() });

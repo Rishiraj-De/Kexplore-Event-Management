@@ -12,9 +12,13 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed": "node src/scripts/seed.js",
-    "seed:reset": "node src/scripts/seed.js --reset"
+    "seed:reset": "node src/scripts/seed.js --reset",
+    "ingest": "node src/scripts/ingest.js",
+    "test": "node --test",
+    "evals": "node evals/run.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -25,6 +29,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.0",
     "morgan": "^1.12.1",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
     "zod": "^4.6.7"
   }
 }

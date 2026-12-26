@@ -13,7 +13,7 @@ export const CARD_FIELDS =
 const setPublicCache = (res, sMaxAge = 30) =>
   res.set('Cache-Control', `public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=600`);
 
-function buildFilter({ q, category, when, mode, price, featured }) {
+export function buildFilter({ q, category, when, mode, price, featured }) {
   const now = new Date();
   const filter = { status: 'published' };
 

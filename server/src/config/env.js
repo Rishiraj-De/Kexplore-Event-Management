@@ -29,4 +29,10 @@ export const env = Object.freeze({
     .filter(Boolean),
   cookieName: 'kx_session',
   sessionDays: 7,
+  // Chatbot (docs/CHATBOT.md). All optional: until they are set, the site works as before and the chat stays hidden.
+  databaseUrl: process.env.DATABASE_URL || '',
+  redisUrl: process.env.REDIS_URL || '',
+  voyageKey: process.env.VOYAGE_API_KEY || '',
+  // The Claude SDK reads ANTHROPIC_API_KEY by itself. On your own machine, `ant auth login` works instead of a key.
+  chatEnabled: Boolean(process.env.DATABASE_URL && (process.env.ANTHROPIC_API_KEY || !isProd)),
 });

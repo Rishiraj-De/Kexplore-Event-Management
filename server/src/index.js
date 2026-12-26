@@ -1,6 +1,7 @@
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
+import { startChat } from './chat/chat.js';
 import mongoose from 'mongoose';
 
 const app = createApp();
@@ -11,6 +12,8 @@ try {
   console.error('✖ Could not connect to MongoDB:', err.message);
   process.exit(1);
 }
+
+if (env.chatEnabled) startChat(); // not awaited: the website must not wait for the chatbot
 
 const server = app.listen(env.port, () => {
   console.info(`🚀 Eventon API listening on http://localhost:${env.port}`);
