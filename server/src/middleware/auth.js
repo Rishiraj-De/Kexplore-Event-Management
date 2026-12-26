@@ -12,7 +12,7 @@ export const sessionCookieOptions = {
 };
 
 export function issueSession(res, user) {
-  const token = jwt.sign({ sub: String(user._id) }, env.jwtSecret, { expiresIn: `${env.sessionDays}d` });
+  const token = jwt.sign({ sub: String(user._id), v: user.sessionVersion }, env.jwtSecret, { expiresIn: `${env.sessionDays}d` });
   res.cookie(env.cookieName, token, sessionCookieOptions);
 }
 
@@ -26,8 +26,9 @@ export async function optionalAuth(req, _res, next) {
   const token = req.cookies?.[env.cookieName];
   if (!token) return next();
   try {
-    const { sub } = jwt.verify(token, env.jwtSecret);
-    req.user = await User.findById(sub);
+    const { sub, v = 0 } = jwt.verify(token, env.jwtSecret);
+    const user = await User.findById(sub);
+    if (user?.sessionVersion === v) req.user = user; // Otherwise the account was signed out everywhere since.
   } catch {
     // Expired or tampered token → treat as signed out.
   }

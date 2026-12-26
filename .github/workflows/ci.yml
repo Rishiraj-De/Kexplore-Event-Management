@@ -27,7 +27,7 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ci-placeholder.apps.googleusercontent.com
 
   api:
-    name: API · install & syntax check
+    name: API · syntax check, test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,3 +42,4 @@ jobs:
       - run: npm ci
       - name: Check every module parses
         run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm test

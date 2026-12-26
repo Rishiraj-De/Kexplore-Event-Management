@@ -193,14 +193,18 @@ Each store is a tiny observable (`subscribe` / `getSnapshot`) read with React’
 
 Every route except `/login` is wrapped in `<RequireAuth>`, which waits for `/api/auth/me` (retrying while the free-tier API wakes up) and redirects signed-out visitors to `/login?next=…`.
 
-**Email + password:** `POST /api/auth/signup` validates the name, email and password (8+ characters with letters and numbers) and stores an **scrypt** hash (`N=2¹⁵`, per-user salt, constant-time compare). `POST /api/auth/login` answers wrong passwords and unknown emails with the same message and timing. Signing in with Google later using the same email links to the same account.
+**Email + password:** `POST /api/auth/signup` validates the name, email and password (8+ characters with letters and numbers) and stores an **scrypt** hash (`N=2¹⁵`, per-user salt, constant-time compare). `POST /api/auth/login` answers wrong passwords and unknown emails with the same message and timing. Sign-up does not check who the address belongs to, so the account starts with `emailVerified: false`.
 
 **Google:**
 
 1. The **Continue with Google** button opens Google’s popup (`flow: 'auth-code'`); One Tap returns an ID token directly.
-2. The API exchanges the code with the client secret (or takes the ID token), verifies it with `google-auth-library`, and upserts the user.
+2. The API exchanges the code with the client secret (or takes the ID token), verifies it with `google-auth-library`, and upserts the user with `emailVerified: true`.
 3. A 7-day JWT is set as an `httpOnly`, `SameSite=Lax`, `Secure` cookie.
 4. Tickets booked earlier with the same email are linked to the account and synced to the device.
+
+Signing in with Google using the email of a password account opens that same account and verifies it. Its password stops working and its earlier sessions end, because whoever chose that password never proved the address was theirs.
+
+**Whose ticket is it?** A signed-in user owns every ticket they booked while signed in, plus the tickets booked for their email address if `emailVerified` is true. A password user therefore does not see a ticket that someone else booked for their address, but can still open it with the ticket code and cancel it with the code and email.
 
 ### Seat counting
 
@@ -264,10 +268,10 @@ Base URL: `https://kexplore-events.vercel.app/api` (proxied) or `https://kexplor
 | `GET` | `/registrations/:code` | Ticket by code (PII masked unless you own it) |
 | `PATCH` | `/registrations/:code/cancel` | Cancel `{ email }` (or as the signed-in owner) |
 | `POST` | `/registrations/sync` | Statuses for a list of ticket codes (Local Storage reconciliation) |
-| `GET` | `/registrations/me` | 🔒 Your tickets |
-| `POST` | `/auth/signup` | Create an account `{ name, email, password }` |
+| `GET` | `/registrations/me` | 🔒 Tickets you booked, plus those booked for your email if it is verified |
+| `POST` | `/auth/signup` | Create an account `{ name, email, password }`; the email stays unverified |
 | `POST` | `/auth/login` | Sign in `{ email, password }` |
-| `POST` | `/auth/google` | Sign in with `{ code }` or `{ credential }` |
+| `POST` | `/auth/google` | Sign in with `{ code }` or `{ credential }`; verifies the email |
 | `GET` | `/auth/me` · `POST` `/auth/logout` | Session |
 | `GET` · `PUT` | `/users/me/bookmarks[/:eventId]` | 🔒 Saved events (the toggle returns the event’s new `savesCount`) |
 | `PUT` | `/events/:eventId/rating` | 🔒 Rate `{ value: 1–5 }` or clear with `0`; returns the new average and count |
@@ -305,6 +309,7 @@ npm run dev                 # http://localhost:5173 (proxies /api → :4000)
 | `npm run build` | client | Production build to `client/dist` |
 | `npm run lint` | client | ESLint |
 | `npm test` | client | Vitest unit tests (validators, formatting, Local Storage backups) |
+| `npm test` | server | Tests of who can see and cancel a ticket |
 | `npm run seed` / `seed:reset` | server | Upsert demo events / wipe and re-seed |
 
 ### Environment variables

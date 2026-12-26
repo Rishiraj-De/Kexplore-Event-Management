@@ -7,8 +7,9 @@ import { CARD_FIELDS } from './events.controller.js';
 const maskEmail = (email) => email.replace(/^(.{2}).*(@.*)$/, (_m, a, b) => `${a}•••${b}`);
 const maskPhone = (phone) => phone.replace(/^(\+\d{2,3})\d+(\d{3})$/, (_m, a, b) => `${a} ••••• ${b}`);
 
+/** A ticket is yours if you booked it while signed in, or if it was booked for an address you have proven is yours. */
 const ownsRegistration = (user, reg) =>
-  Boolean(user && (String(reg.user) === String(user._id) || reg.email === user.email));
+  Boolean(user && (String(reg.user) === String(user._id) || (user.emailVerified && reg.email === user.email)));
 
 /**
  * Register for an event. Runs inside a MongoDB transaction so the seat counter and the
@@ -75,7 +76,9 @@ export async function getRegistration(req, res) {
 }
 
 export async function myRegistrations(req, res) {
-  const items = await Registration.find({ $or: [{ user: req.user._id }, { email: req.user.email }] })
+  const { _id, email, emailVerified } = req.user;
+  // The same rule as ownsRegistration, as a query.
+  const items = await Registration.find({ $or: [{ user: _id }, ...(emailVerified ? [{ email }] : [])] })
     .sort({ createdAt: -1 })
     .populate('event', CARD_FIELDS);
   res.json({ items });

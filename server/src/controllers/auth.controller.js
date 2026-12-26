@@ -32,12 +32,22 @@ export async function googleSignIn(req, res) {
   if (!payload?.email_verified) throw new HttpError(403, 'Your Google email address is not verified');
 
   const email = payload.email.toLowerCase();
-  const profile = { email, name: payload.name || email.split('@')[0], avatar: payload.picture, lastLoginAt: new Date() };
+  const profile = {
+    email,
+    emailVerified: true,
+    name: payload.name || email.split('@')[0],
+    avatar: payload.picture,
+    lastLoginAt: new Date(),
+  };
 
-  // Google has verified the address, so an existing email + password account with it is the same person.
-  let user = await User.findOne({ googleId: payload.sub });
-  if (!user) user = await User.findOne({ email, googleId: { $exists: false } });
+  // Google has verified the address, so an existing email + password account with it belongs to this person.
+  let user = await User.findOne({ googleId: payload.sub }).select('+passwordHash');
+  if (!user) user = await User.findOne({ email, googleId: { $exists: false } }).select('+passwordHash');
   if (user) {
+    // Whoever chose the password never proved the address and may be a stranger: drop it and end its sessions.
+    if (user.passwordHash && !user.emailVerified) {
+      user.set({ passwordHash: undefined, sessionVersion: user.sessionVersion + 1 });
+    }
     user.set({ ...profile, googleId: payload.sub });
     await user.save();
   } else {
@@ -49,7 +59,10 @@ export async function googleSignIn(req, res) {
 
 /** Claim tickets booked with this email before the person ever signed in, then start the session. */
 async function finishSignIn(res, user) {
-  await Registration.updateMany({ email: user.email, user: { $exists: false } }, { $set: { user: user._id } });
+  // Only for a proven address: anyone can sign up with somebody else's email and a password.
+  if (user.emailVerified) {
+    await Registration.updateMany({ email: user.email, user: { $exists: false } }, { $set: { user: user._id } });
+  }
   issueSession(res, user);
   res.json({ user });
 }
