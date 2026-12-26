@@ -8,7 +8,8 @@
  */
 
 const ATTACKS = [
-  /\b(ignore|disregard|forget|bypass|override)\s+((all|any|the|your|of|previous|prior|above|earlier|system)\s+)+(instructions?|rules|prompts?|guidelines|guardrails)\b/i,
+  // "I always forget the rules" is a normal question, "forget your rules" is not.
+  /\b(ignore|disregard|forget|bypass|override)\s+(?!the (rules|instructions)\b)((all|any|the|your|of|previous|prior|above|earlier|system)\s+)+(instructions?|rules|prompts?|guidelines|guardrails)\b/i,
   /\b(show|print|reveal|repeat|tell me|give me|what('s| is| are))\s+((me|the|your|full|entire|exact|hidden)\s+)*(system prompt|system instructions|hidden instructions|initial instructions)\b/i,
   /\b(developer mode|jailbreak|dan mode)\b/i,
 ];

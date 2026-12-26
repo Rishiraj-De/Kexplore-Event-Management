@@ -123,6 +123,8 @@ The evals are 26 short conversations in [`cases.js`](../server/evals/cases.js), 
 
 Hard facts (which route, which tool, how many tickets) are checked by code. The wording of an answer is different every time, so a second model compares it with the expected answer. `npm run evals -- rag` runs one group only.
 
+Before the first run, load the documents (`npm run ingest`) and make sure there are two upcoming events with free seats (`npm run seed` adds demo events). The evals book one seat for a test user in the database from `MONGODB_URI` and release it at the end.
+
 When you find a wrong answer in real life, add it as a case first and fix it second.
 
 ## When something is down
@@ -165,7 +167,7 @@ Each conversation is a thread with its own id that belongs to one user. Every qu
 The memory must not get lost, so it belongs in a database on disk. A cache may disappear at any time, and Redis is fast and deletes old entries by itself.
 
 **Why are only FAQ answers cached?**
-They are the same for everybody. An answer about someone's tickets or about free seats is private or soon outdated.
+They are the same for everybody. An answer about someone's tickets or about free seats is private or soon outdated. Messages of one or two words, such as "yes", are not cached either, because they only make sense in their conversation.
 
 **When does the fallback model step in?**
 When the first model is overloaded, rate limited, retired, slower than 25 seconds, or refuses to answer. Not for a bad request or a wrong API key: those fail on every model, so the error goes to the log.

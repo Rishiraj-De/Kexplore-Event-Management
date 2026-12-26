@@ -40,7 +40,8 @@ async function answer(thread, message, user) {
   }
 
   // 7. Same answer for everyone? Then the next person gets it from Redis.
-  if (route === 'faq') await cacheAnswer(message, result.reply);
+  //    Unless no document was found, because then the answer is only "I don't know".
+  if (route === 'faq' && result.source) await cacheAnswer(message, result.reply);
   return { route, ...result };
 }
 

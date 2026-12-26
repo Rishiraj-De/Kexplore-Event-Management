@@ -23,10 +23,13 @@ export async function connectCache({ keepTrying = true } = {}) {
 
 export const closeCache = () => redis?.isOpen && redis.destroy();
 
-/** "How do I cancel?" and "how do i cancel" share one key. */
+/**
+ * "How do I cancel?" and "how do i cancel" share one key.
+ * One or two words, such as "yes please", belong to a conversation, so they get no key and are never shared.
+ */
 export function cacheKey(question) {
-  const words = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
-  return words ? `faq:${words}` : null;
+  const words = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').trim().split(/\s+/);
+  return words.length > 2 ? `faq:${words.join(' ')}` : null;
 }
 
 export async function getCachedAnswer(question) {
