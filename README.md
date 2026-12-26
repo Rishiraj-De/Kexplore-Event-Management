@@ -36,11 +36,12 @@ Explore hackathons, gigs, workshops and festivals, register in under 30 seconds 
 6. [Tech stack](#-tech-stack)
 7. [Architecture](#-architecture)
 8. [How it works](#-how-it-works) — validation, Local Storage, auth, seat counting
-9. [Project structure](#-project-structure)
-10. [API reference](#-api-reference)
-11. [Getting started](#-getting-started)
-12. [Deployment](#-deployment)
-13. [Screenshots](#-screenshots)
+9. [Chatbot](#-chatbot) — RAG, tools, memory, guardrails, evals
+10. [Project structure](#-project-structure)
+11. [API reference](#-api-reference)
+12. [Getting started](#-getting-started)
+13. [Deployment](#-deployment)
+14. [Screenshots](#-screenshots)
 
 ---
 
@@ -58,6 +59,7 @@ It is a single-page React application backed by a small REST API and a MongoDB A
 - **Register** — a validated form (name, email, phone, selected event, tickets) with a **live ticket preview** that fills in as you type; you confirm by dragging the React Bits **SlideCommit** slider, then get confetti and a QR ticket.
 - **My Tickets** — every registration is kept in **Local Storage** (works offline), synced with the server, exportable to JSON/CSV and importable.
 - **Host** — sign in with Google to publish your own events and see who registered.
+- **Ask Eventon** — a chatbot that answers questions, finds events, and books or cancels your tickets after you confirm.
 
 ---
 
@@ -119,6 +121,7 @@ The whole interface is built from one six-colour palette — *dusk over a mounta
 - **Smart form UX** — “Did you mean `gmail.com`?” email typo detection, country-aware phone rules with auto-formatting, progress bar, duplicate detection before the request is even sent, server errors mapped back onto fields.
 - **Host dashboard** — publish events (with live cover preview), track registrations and page views, view the attendee list.
 - **Saved events** — heart any event; synced to your account when signed in.
+- **Chatbot** — answers from our own documents (RAG with pgvector), books and cancels tickets through tools, remembers each conversation in Postgres and caches frequent questions in Redis, with model routing, a fallback model, guardrails and evals. See [docs/CHATBOT.md](docs/CHATBOT.md).
 - **Performance** — route-level code splitting, lazy images, self-hosted variable fonts, CDN caching of event lists (`s-maxage` + `stale-while-revalidate` on Vercel’s edge), API warm-up ping and a keep-alive workflow for the free Render instance.
 - **Accessibility** — skip link, landmarks, labelled controls, keyboard-navigable dropdowns/listboxes/dialogs with focus trapping, visible focus rings, live regions for results.
 - **Quality** — ESLint (React Hooks rules), Vitest unit tests, GitHub Actions CI, Zod validation on the server, Helmet security headers, rate limiting.
@@ -131,6 +134,7 @@ The whole interface is built from one six-colour palette — *dusk over a mounta
 | --- | --- |
 | **Frontend** | React 19, Vite 8, Tailwind CSS 4, React Router 7, TanStack Query 5, Motion, Lenis, React Bits (FlexCarousel on ogl / WebGL 2, PeekRating, PulseHeart, SlideCommit), 21st.dev components, Hugeicons, cmdk, Sonner, qrcode.react, canvas-confetti, html-to-image, lucide-react, date/number formatting via `Intl` |
 | **Backend** | Node.js 22, Express 5, Mongoose 9, Zod 4, google-auth-library, jsonwebtoken, Helmet, express-rate-limit, compression |
+| **Chatbot** | Claude API (Haiku, Opus, Sonnet), Postgres with pgvector, Redis, Voyage embeddings |
 | **Database** | MongoDB Atlas (M0, AWS Singapore) |
 | **Auth** | Google Identity Services (OAuth 2.0 popup code flow + One Tap) |
 | **Hosting** | Vercel (frontend + `/api` rewrite), Render (API) |
@@ -147,6 +151,9 @@ flowchart LR
     U -->|/api/* same-origin| V
     V -->|rewrite /api/*<br/>edge-cached lists| R[Render<br/>Express API]
     R -->|Mongoose| M[(MongoDB Atlas)]
+    R -->|chat memory, document vectors| P[(Postgres)]
+    R -->|frequent questions| D[(Redis)]
+    R -.->|chatbot| C[Claude API]
     U -.->|OAuth popup / One Tap| G[Google Identity]
     R -.->|verify ID token<br/>exchange auth code| G
     U <-->|tickets · saved · prefs| L[(Local Storage)]
@@ -186,6 +193,7 @@ Errors appear after a field is touched, update live while typing, and on submit 
 | `kexplore:recent:v1` | last 6 viewed events (used by the command palette) |
 | `kexplore:profile` | name / email / phone remembered to pre-fill the next registration |
 | `kexplore:theme`, `kexplore:view` | theme and grid/list preference |
+| `kexplore:chat-thread:<userId>` | id of the open chat; the messages are on the server |
 
 Each store is a tiny observable (`subscribe` / `getSnapshot`) read with React’s `useSyncExternalStore`, so every component updates instantly — even across browser tabs. All reads/writes are wrapped in `try/catch` so private browsing never breaks the app.
 
@@ -204,7 +212,25 @@ Every route except `/login` is wrapped in `<RequireAuth>`, which waits for `/api
 
 ### Seat counting
 
-`POST /api/registrations` runs in a MongoDB transaction: check the event is open → check for a duplicate → atomically `$inc` the seat counter **only if** `registeredCount + tickets ≤ capacity` → create the registration. Cancelling releases the seats the same way.
+`POST /api/registrations` runs in a MongoDB transaction: check the event is open → check for a duplicate → atomically `$inc` the seat counter **only if** `registeredCount + tickets ≤ capacity` → create the registration. Cancelling releases the seats the same way. The rules live in `server/src/services/registrations.js`, which the REST API and the chatbot share.
+
+---
+
+## 🤖 Chatbot
+
+The **Ask Eventon** button opens a chat for signed-in users. A small model sorts every message: general questions are answered from the documents in `server/knowledge/`, and anything about events or tickets goes to an agent with tools. A booking or cancellation only happens after the user presses **Yes**.
+
+| Feature | How |
+| --- | --- |
+| Answers from our own documents | RAG: chunks and embeddings in Postgres (pgvector) |
+| Books and cancels tickets | Tools that use the same code as the website |
+| Remembers the conversation | One thread per conversation in Postgres |
+| Frequent questions | Cached in Redis for a day |
+| Model routing and fallback | Small model for simple questions, strong model for tools, a backup for both |
+| Guardrails | Checks before and after the model, tools limited to the signed-in user, "Yes" before any change |
+| Evals | 26 graded conversations: `npm run evals` |
+
+It is optional: without its environment variables the site runs without the chat. Setup, file map and design decisions are in **[docs/CHATBOT.md](docs/CHATBOT.md)**.
 
 ---
 
@@ -217,6 +243,7 @@ Every route except `/login` is wrapped in `<RequireAuth>`, which waits for `/api
 │   └── src/
 │       ├── components/
 │       │   ├── auth/           # Google button, sign-in dialog, One Tap
+│       │   ├── chat/           # Chat window
 │       │   ├── events/         # EventCard, Countdown, seats meter, share, calendar
 │       │   ├── home/           # Hero, dusk scene, season carousel, landing sections
 │       │   ├── reactbits/      # FlexCarousel, PeekRating, PulseHeart, SlideCommit (React Bits)
@@ -230,16 +257,21 @@ Every route except `/login` is wrapped in `<RequireAuth>`, which waits for `/api
 │       ├── lib/                # api client, validators, storage, formatting, calendar
 │       └── pages/              # Home, Events, EventDetail, Register, Tickets, TicketView, Host
 ├── server/                     # Express API (deployed to Render)
+│   ├── knowledge/              # documents the chatbot answers from
+│   ├── evals/                  # graded conversations for the chatbot
+│   ├── tests/                  # unit tests
 │   └── src/
-│       ├── config/             # env + MongoDB connection
-│       ├── controllers/        # events, registrations, auth, users
+│       ├── chat/               # chatbot: pipeline, router, RAG, agent, tools, memory, cache, guardrails
+│       ├── config/             # env, MongoDB and Postgres connections
+│       ├── controllers/        # events, registrations, auth, users, chat
 │       ├── data/               # seed catalogue (24 events)
 │       ├── middleware/         # auth, validation, errors
 │       ├── models/             # Event, Registration, User (Mongoose)
 │       ├── routes/             # REST routes + rate limits
-│       ├── scripts/seed.js     # database seeding
+│       ├── scripts/            # database seeding, loading the chatbot's documents
+│       ├── services/           # booking and cancelling, shared by the API and the chatbot
 │       └── validators/         # Zod schemas
-├── docs/screenshots/
+├── docs/                       # CHATBOT.md, screenshots
 ├── .github/workflows/          # CI + keep-alive
 ├── vercel.json                 # build settings, /api rewrite, headers
 └── render.yaml                 # Render blueprint for the API
@@ -253,7 +285,7 @@ Base URL: `https://kexplore-events.vercel.app/api` (proxied) or `https://kexplor
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/health` | Uptime and database status |
+| `GET` | `/health` | Uptime, database status and whether the chatbot is set up |
 | `GET` | `/events` | List events. Query: `q`, `category`, `when` (`upcoming`·`week`·`month`·`past`·`all`), `price` (`free`·`paid`), `mode` (`offline`·`online`), `sort` (`date`·`popular`·`price`·`newest`), `featured`, `page`, `limit` |
 | `GET` | `/events/meta` | Category counts, cities and platform stats |
 | `GET` | `/events/:slug` | Event details + related events |
@@ -272,6 +304,8 @@ Base URL: `https://kexplore-events.vercel.app/api` (proxied) or `https://kexplor
 | `GET` · `PUT` | `/users/me/bookmarks[/:eventId]` | 🔒 Saved events (the toggle returns the event’s new `savesCount`) |
 | `PUT` | `/events/:eventId/rating` | 🔒 Rate `{ value: 1–5 }` or clear with `0`; returns the new average and count |
 | `GET` | `/users/me/ratings` | 🔒 Your ratings as `{ eventId: value }` |
+| `POST` | `/chat` | 🔒 Send `{ message, threadId? }` to the chatbot; returns `reply`, `threadId` and `confirm` (waiting for a yes) |
+| `GET` | `/chat/:threadId` | 🔒 Messages of one of your conversations |
 
 Validation errors return `422` with field-level `details`, e.g. `{ "error": "Please fix the highlighted fields", "details": { "email": "Enter a valid email address" } }`.
 
@@ -305,7 +339,10 @@ npm run dev                 # http://localhost:5173 (proxies /api → :4000)
 | `npm run build` | client | Production build to `client/dist` |
 | `npm run lint` | client | ESLint |
 | `npm test` | client | Vitest unit tests (validators, formatting, Local Storage backups) |
+| `npm test` | server | Unit tests of the chatbot (guardrails, cache, chunking, fallback) |
 | `npm run seed` / `seed:reset` | server | Upsert demo events / wipe and re-seed |
+| `npm run ingest` | server | Load the documents in `server/knowledge/` for the chatbot |
+| `npm run evals` | server | Grade the chatbot with real models |
 
 ### Environment variables
 
@@ -315,6 +352,7 @@ npm run dev                 # http://localhost:5173 (proxies /api → :4000)
 | `JWT_SECRET` | API | Signs session cookies |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | API | Verify Google tokens and exchange auth codes |
 | `CLIENT_URL` | API | Extra comma-separated origins allowed by CORS |
+| `DATABASE_URL`, `REDIS_URL`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | API | *(optional)* the chatbot, see [docs/CHATBOT.md](docs/CHATBOT.md#set-it-up) |
 | `VITE_GOOGLE_CLIENT_ID` | Web | Google Identity Services client ID |
 | `VITE_API_URL` | Web | *(optional)* call an API on another origin instead of `/api` |
 
@@ -342,12 +380,14 @@ npm run dev                 # http://localhost:5173 (proxies /api → :4000)
 | ![FlexCarousel season reel — dark](docs/screenshots/carousel-dark.jpg) | ![FlexCarousel season reel — light](docs/screenshots/carousel-light.jpg) |
 | ![Featured events bento](docs/screenshots/featured-dark.jpg) | ![Event details — light](docs/screenshots/event-detail-light.jpg) |
 | ![Explore with filters](docs/screenshots/explore-dark.jpg) | ![Registration with live ticket preview](docs/screenshots/register-light.jpg) |
-| ![Event hero](docs/screenshots/event-dark.jpg) | |
+| ![Event hero](docs/screenshots/event-dark.jpg) | ![Chatbot asking to confirm a booking](docs/screenshots/chat-light.jpg) |
 
 <p align="center">
   <img src="docs/screenshots/mobile-home-dark.jpg" width="260" alt="Mobile home — dark" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/mobile-event-light.jpg" width="260" alt="Mobile event page — light" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-chat-dark.jpg" width="260" alt="Mobile chatbot — dark" />
 </p>
 
 ---

@@ -25,19 +25,21 @@ async function answer(thread, message, user) {
   const cached = await getCachedAnswer(message);
   if (cached) return { route: 'cache', reply: cached };
 
-  // 4. The router picks who answers: the cheap model with our documents, or the strong model with tools.
+  // 4. The router: a small model picks who answers.
   const history = await loadMemory(thread.id);
   const route = await chooseRoute(message, history.at(-1)?.content);
   if (route === 'off_topic') return { route, reply: OFF_TOPIC, messages: [] };
+
+  // 5. The small model with our documents, or the strong model with tools.
   const result = route === 'faq' ? await answerFromDocs(message) : await runAgent(message, history, user);
 
-  // 5. Output guardrail.
+  // 6. Output guardrail.
   const source = [message, user.email, JSON.stringify(history), result.source].join(' ');
   if (!result.reply || (!result.pendingAction && !isGrounded(result.reply, source))) {
     return { route: 'blocked', reply: NOT_SURE, messages: [] };
   }
 
-  // 6. Same answer for everyone? Then the next person gets it from Redis.
+  // 7. Same answer for everyone? Then the next person gets it from Redis.
   if (route === 'faq') await cacheAnswer(message, result.reply);
   return { route, ...result };
 }

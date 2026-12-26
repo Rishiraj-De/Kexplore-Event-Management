@@ -25,3 +25,12 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      # Chatbot (docs/CHATBOT.md). Without these the site runs without the chat.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: VOYAGE_API_KEY
+        sync: false

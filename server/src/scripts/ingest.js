@@ -12,7 +12,7 @@ import { createTables, pool } from '../config/postgres.js';
 if (!env.databaseUrl) throw new Error('DATABASE_URL is not set. See docs/CHATBOT.md');
 
 const FOLDER = new URL('../../knowledge/', import.meta.url);
-const BATCH = 20; // texts per request, to stay under the rate limit of a free Voyage account
+const BATCH = 5; // chunks per request. A free Voyage account allows only about 2,000 tokens per minute
 
 // 1. Read the files and cut them into chunks.
 const chunks = [];
@@ -36,7 +36,7 @@ while (vectors.length < chunks.length) {
     vectors.push(...(await embed(batch, 'document')));
   } catch (err) {
     if (err.status !== 429) throw err;
-    console.info('  Voyage rate limit reached, waiting one minute...');
+    console.info(`  ${vectors.length} of ${chunks.length} chunks done. Voyage rate limit reached, trying again in one minute...`);
     await sleep(60_000);
   }
 }
